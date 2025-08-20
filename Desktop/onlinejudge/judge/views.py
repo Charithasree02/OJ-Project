@@ -14,6 +14,11 @@ from .serializers import (
 from .services import CodeEvaluationService
 import threading
 from django.shortcuts import render
+import google.generativeai as genai
+import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 def index(request):
     return render(request, 'index.html')
@@ -101,10 +106,14 @@ class ProblemDetailView(generics.RetrieveAPIView):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def submit_code(request):
+    logger.info(f"Submission received from user {request.user.username}")
+    logger.info(f"Submission data: {request.data}")
+
     serializer = SubmissionCreateSerializer(data=request.data)
     
     if serializer.is_valid():
         submission = serializer.save(user=request.user)
+        logger.info(f"Submission saved with id {submission.id}")
         
         # Evaluate submission in background
         evaluation_service = CodeEvaluationService()
@@ -113,7 +122,55 @@ def submit_code(request):
         
         return Response(SubmissionSerializer(submission).data, status=status.HTTP_201_CREATED)
     
+    logger.error(f"Submission validation failed: {serializer.errors}")
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def get_hint(request):
+    try:
+        problem_id = request.data.get('problem_id')
+        language = request.data.get('language')
+
+        logger.info(f"Hint requested for problem {problem_id} in {language}")
+
+        try:
+            problem = Problem.objects.get(pk=problem_id)
+        except Problem.DoesNotExist:
+            logger.error(f"Problem with id {problem_id} not found")
+            return Response({'error': 'Problem not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            gemini_api_key = os.environ.get('GEMINI_API_KEY')
+            if not gemini_api_key:
+                logger.error("GEMINI_API_KEY not found in environment variables")
+                return Response({'error': 'GEMINI_API_KEY not configured'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+            genai.configure(api_key=gemini_api_key)
+            model = genai.GenerativeModel('gemini-1.5-flash')
+            prompt = f"""Provide a helpful hint for solving this coding problem. Don't give away the complete solution, but guide the programmer in the right direction.
+
+**Problem:** {problem.name}
+**Problem Statement:** {problem.statement}
+**Preferred Language:** {language}
+
+Please provide:
+1. **Approach Hint**: Suggest the general algorithm or data structure to consider
+2. **Key Insight**: Share the main insight needed to solve this problem
+3. **Implementation Tip**: Give a specific tip for {language} implementation
+4. **Edge Cases**: Mention important edge cases to consider
+
+Keep the hint helpful but not too revealing - the goal is to guide learning, not provide the answer.
+"""
+            response = model.generate_content(prompt)
+            logger.info(f"Successfully generated hint for problem {problem_id}")
+            return Response({'hint': response.text})
+        except Exception as e:
+            logger.exception(f"Error generating hint for problem {problem_id}: {e}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    except Exception as e:
+        logger.exception(f"An unexpected error occurred in get_hint: {e}")
+        return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class SubmissionListView(generics.ListAPIView):
     serializer_class = SubmissionSerializer

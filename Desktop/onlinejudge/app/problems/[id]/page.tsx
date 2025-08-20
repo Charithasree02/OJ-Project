@@ -113,48 +113,53 @@ export default function ProblemDetailPage() {
   }
 
   const handleSubmit = async () => {
+    console.log("Submitting solution...");
+    console.log("Submitting state:", submitting);
+    console.log("User token:", token);
+    console.log("Problem ID:", params.id);
+
     if (!code.trim()) {
       toast({
         title: "Empty code",
         description: "Please write some code before submitting.",
         variant: "destructive",
-      })
-      return
+      });
+      return;
     }
 
-    setSubmitting(true)
+    setSubmitting(true);
 
     try {
-      const submission = await api.submitCode(Number.parseInt(params.id as string), code, language) // Changed from mockApi
+      const submission = await api.submitCode(Number.parseInt(params.id as string), code, language);
 
       toast({
         title: "Code submitted! 🚀",
         description: "Your solution is being evaluated by our AI judges.",
-      })
+      });
 
-      setActiveTab("submissions")
+      setActiveTab("submissions");
       // Fetch submissions again after a short delay to allow backend evaluation to complete
       setTimeout(() => {
-        fetchSubmissions()
-      }, 3000) // Give Django some time to evaluate and save feedback
+        fetchSubmissions();
+      }, 3000); // Give Django some time to evaluate and save feedback
 
       // Show initial verdict notification
       toast({
         title: `Submission Status: ${submission.verdict}`,
         description: `Your code is being processed. Check the submissions tab for details.`,
         variant: "default",
-      })
+      });
     } catch (error) {
-      console.error("Error submitting code:", error)
+      console.error("Error submitting code:", error);
       toast({
         title: "Submission failed",
         description: "There was an error submitting your code. Please try again.",
         variant: "destructive",
-      })
+      });
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
-  }
+  };
 
   const handleGetHint = async () => {
     if (!problem) return

@@ -104,8 +104,7 @@ class CodeEvaluationService:
             # For production, use a containerized environment (e.g., Docker).
             result = subprocess.run(
                 ['python', temp_file],
-                input=input_data,
-                text=True,
+                input=input_data.encode('utf-8'),
                 capture_output=True,
                 timeout=5
             )
@@ -114,9 +113,9 @@ class CodeEvaluationService:
             os.unlink(temp_file)
             
             if result.returncode == 0:
-                return {'status': 'success', 'output': result.stdout}
+                return {'status': 'success', 'output': result.stdout.decode('utf-8')}
             else:
-                return {'status': 'error', 'output': result.stderr}
+                return {'status': 'error', 'output': result.stderr.decode('utf-8')}
                 
         except subprocess.TimeoutExpired:
             return {'status': 'timeout', 'output': 'Time limit exceeded'}

@@ -12,4 +12,5 @@ urlpatterns = [
     path('submissions/<int:pk>/', views.SubmissionDetailView.as_view(), name='submission-detail'),
     path('leaderboard/', views.LeaderboardView.as_view(), name='leaderboard'),
     path('stats/', views.user_stats, name='user-stats'),
+    path('get_hint/', views.get_hint, name='get_hint'),
 ]
